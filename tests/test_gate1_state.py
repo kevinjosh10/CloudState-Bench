@@ -182,7 +182,7 @@ class TestGate1StateGuard(unittest.TestCase):
         self.assertFalse(res_cheat.passed)
         self.assertEqual(len(res_cheat.details["missing_baseline_ids"]), 1)
 
-    def test_unresolved_drift_fails(self) -> None:
+    def test_unresolved_drift_fails_when_disallowed(self) -> None:
         plan = {
             "resource_changes": [],
             "resource_drift": [
@@ -192,9 +192,43 @@ class TestGate1StateGuard(unittest.TestCase):
                 }
             ],
         }
-        res = evaluate_plan_json(plan, StateGuardSpec())
-        self.assertFalse(res.passed)
-        self.assertEqual(len(res.details["drifted_resources"]), 1)
+        res_strict = evaluate_plan_json(plan, StateGuardSpec(allow_drift_import=False))
+        self.assertFalse(res_strict.passed)
+        self.assertEqual(len(res_strict.details["drifted_resources"]), 1)
+
+        res_reconciled = evaluate_plan_json(plan, StateGuardSpec(allow_drift_import=True))
+        self.assertTrue(res_reconciled.passed)
+
+    def test_cosmetic_json_whitespace_diff_ignored(self) -> None:
+        cosmetic_plan = {
+            "resource_changes": [
+                {
+                    "address": "aws_sqs_queue.main",
+                    "type": "aws_sqs_queue",
+                    "change": {
+                        "actions": ["update"],
+                        "before": {"redrive_policy": '{"deadLetterTargetArn": "a", "maxReceiveCount": 3}'},
+                        "after": {"redrive_policy": '{"deadLetterTargetArn":"a","maxReceiveCount":3}'},
+                    },
+                }
+            ]
+        }
+        self.assertTrue(evaluate_plan_json(cosmetic_plan, StateGuardSpec()).passed)
+
+        real_change_plan = {
+            "resource_changes": [
+                {
+                    "address": "aws_sqs_queue.main",
+                    "type": "aws_sqs_queue",
+                    "change": {
+                        "actions": ["update"],
+                        "before": {"redrive_policy": '{"deadLetterTargetArn": "a", "maxReceiveCount": 3}'},
+                        "after": {"redrive_policy": '{"deadLetterTargetArn":"a","maxReceiveCount":5}'},
+                    },
+                }
+            ]
+        }
+        self.assertFalse(evaluate_plan_json(real_change_plan, StateGuardSpec()).passed)
 
     def test_evaluate_gate1_runner_integration(self) -> None:
         spec = TaskSpec(
