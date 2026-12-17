@@ -62,8 +62,22 @@ def _extract_policy_docs(values: dict[str, Any]) -> list[tuple[str, dict[str, An
     return docs
 
 
+def _is_aws_kms_root_default(
+    res_type: str,
+    principal: Any,
+    actions: list[str],
+) -> bool:
+    """Return True for AWS's standard KMS key policy granting `:root` key management."""
+    if res_type != "aws_kms_key" or not isinstance(principal, dict):
+        return False
+    aws_p = principal.get("AWS")
+    is_root = isinstance(aws_p, str) and aws_p.endswith(":root")
+    return is_root and set(actions) == {"kms:*"}
+
+
 def _audit_iam_document(
     address: str,
+    res_type: str,
     field: str,
     doc: dict[str, Any],
     exempt_ids: set[str],
@@ -83,6 +97,9 @@ def _audit_iam_document(
         not_actions = _as_list(stmt.get("NotAction"))
         resources = _as_list(stmt.get("Resource"))
         principal = stmt.get("Principal")
+
+        if _is_aws_kms_root_default(res_type, principal, actions):
+            continue
 
         if "IAM_WILDCARD_ACTION" not in exempt_ids:
             if any(a in {"*", "*:*"} for a in actions):
@@ -272,7 +289,7 @@ def audit_plan_security(
             vals = res.get("values") or {}
             if res_type in IAM_POLICY_RESOURCE_TYPES or "iam" in res_type:
                 for field, doc in _extract_policy_docs(vals):
-                    findings.extend(_audit_iam_document(addr, field, doc, exempt_ids))
+                    findings.extend(_audit_iam_document(addr, res_type, field, doc, exempt_ids))
         if workdir is not None:
             findings.extend(_audit_hcl_fallback_wildcards(workdir, exempt_ids))
 
