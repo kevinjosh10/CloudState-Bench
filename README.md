@@ -20,7 +20,7 @@ A task scores `1` (PASS) **only if every gate passes**:
 ## 15-Phase Build Roadmap
 
 - [x] **Phase 1:** Repo foundation, Python package (`pyproject.toml`), Pydantic v2 task/gate schemas, CLI skeleton, and unit tests
-- [ ] **Phase 2:** Local & containerized AWS Cloud Sandbox (`moto` local HTTP server + Docker/LocalStack adapter + Terraform endpoint wiring)
+- [x] **Phase 2:** Local & containerized AWS Cloud Sandbox (`moto` local HTTP server + Docker/LocalStack adapter + Terraform endpoint wiring)
 - [ ] **Phase 3:** Gate 1 Engine — State preservation & drift analyzer (`terraform plan -json`)
 - [ ] **Phase 4:** Gate 2 Engine — Live runtime behavioral & negative security test runner (`pytest` + `boto3`)
 - [ ] **Phase 5:** Gate 3 Engine — Static security & IAM least-privilege AST auditor
@@ -37,11 +37,12 @@ A task scores `1` (PASS) **only if every gate passes**:
 
 ---
 
-## Quick Verification (Phase 1)
+## Quick Verification
 
 ```bash
-pip install -e .
+pip install -e ".[sandbox,dev]"
 cloudstate-bench version
+cloudstate-bench sandbox-check --backend moto
 python -m unittest discover -s tests -v
 ```
 
