@@ -28,7 +28,11 @@ def _passing_eval(task_id: str, model: str, turns: int = 2) -> TaskEvalResult:
         passed=True,
         gates=[GateResult(gate_id=g, passed=True, reason="ok") for g in GateId],
         turns_used=turns,
+        prompt_tokens=150,
+        completion_tokens=50,
+        total_tokens=200,
         cost_usd=0.002,
+        latency_seconds=1.5,
     )
 
 
@@ -121,7 +125,12 @@ class TestEvalHarness(unittest.TestCase):
             self._create_task(task_dir)
 
             turn1 = {
-                "usage": {"total_tokens": 120, "cost": 0.001},
+                "usage": {
+                    "prompt_tokens": 90,
+                    "completion_tokens": 30,
+                    "total_tokens": 120,
+                    "cost": 0.001,
+                },
                 "choices": [
                     {
                         "message": {
@@ -133,9 +142,7 @@ class TestEvalHarness(unittest.TestCase):
                                     "type": "function",
                                     "function": {
                                         "name": "write_file",
-                                        "arguments": json.dumps(
-                                            {"path": "main.tf", "content": "# fixed\n"}
-                                        ),
+                                        "arguments": {"path": "main.tf", "content": "# fixed\n"},
                                     },
                                 }
                             ],
@@ -144,7 +151,12 @@ class TestEvalHarness(unittest.TestCase):
                 ],
             }
             turn2 = {
-                "usage": {"total_tokens": 80, "cost": 0.001},
+                "usage": {
+                    "prompt_tokens": 60,
+                    "completion_tokens": 20,
+                    "total_tokens": 80,
+                    "cost": 0.001,
+                },
                 "choices": [{"message": {"role": "assistant", "content": "Done."}}],
             }
 
@@ -167,6 +179,8 @@ class TestEvalHarness(unittest.TestCase):
                 )
                 self.assertTrue(res.passed)
                 self.assertEqual(res.turns_used, 2)
+                self.assertEqual(mock_score.call_args.kwargs["prompt_tokens"], 150)
+                self.assertEqual(mock_score.call_args.kwargs["completion_tokens"], 50)
                 self.assertEqual(mock_score.call_args.kwargs["total_tokens"], 200)
                 self.assertAlmostEqual(mock_score.call_args.kwargs["cost_usd"], 0.002, places=6)
 
@@ -207,6 +221,8 @@ class TestEvalHarness(unittest.TestCase):
                 self.assertEqual(res_ok.exit_code, 0)
                 self.assertTrue(out_json.is_file())
                 self.assertIn("pass_rate=100.0%", res_ok.stdout)
+                self.assertIn("Total Tokens", res_ok.stdout)
+                self.assertIn("Gate 1 (State)", res_ok.stdout)
 
 
 if __name__ == "__main__":
