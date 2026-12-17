@@ -481,11 +481,35 @@ def run_eval_cmd(
             backend=backend,
         )
         results.append(res)
-        st = "[green]PASS[/green]" if res.passed else f"[red]FAIL ({res.primary_failure_gate})[/red]"
-        console.print(f"  -> {st} turns={res.turns_used} cost=${res.cost_usd:.4f}")
+        st = (
+            "[green]PASS[/green]"
+            if res.passed
+            else f"[red]FAIL ({res.primary_failure_gate.value if res.primary_failure_gate else 'unknown'})[/red]"
+        )
+        console.print(
+            f"  -> {st} | turns={res.turns_used} | tokens={res.total_tokens} "
+            f"(in={res.prompt_tokens}, out={res.completion_tokens}) | "
+            f"cost=${res.cost_usd:.4f} | time={res.latency_seconds:.1f}s"
+        )
 
     save_results_json(results, out_json)
     summary = aggregate_results(results)["leaderboard"][0]
+    gpr = summary["gate_pass_rates"]
+
+    summary_table = Table(title=f"CloudState-Bench Summary: {model}")
+    summary_table.add_column("Metric", style="cyan")
+    summary_table.add_column("Value", justify="right", style="bold")
+    summary_table.add_row("Pass Rate", f"{summary['pass_rate'] * 100:.1f}% ({summary['tasks_passed']}/{summary['tasks_total']})")
+    summary_table.add_row("Total Tokens", f"{summary['total_tokens']:,} (in={summary['total_prompt_tokens']:,}, out={summary['total_completion_tokens']:,})")
+    summary_table.add_row("Avg Tokens / Task", f"{summary['avg_tokens']:,.1f}")
+    summary_table.add_row("Total / Avg Cost", f"${summary['total_cost_usd']:.4f} / ${summary['avg_cost_usd']:.4f}")
+    summary_table.add_row("Avg Latency / Turns", f"{summary['avg_latency_seconds']:.1f}s / {summary['avg_turns']:.1f} turns")
+    summary_table.add_row("Gate 1 (State)", f"{gpr.get('gate1_state_preservation', 0.0) * 100:.1f}%")
+    summary_table.add_row("Gate 2 (Runtime)", f"{gpr.get('gate2_runtime_behavior', 0.0) * 100:.1f}%")
+    summary_table.add_row("Gate 3 (Security)", f"{gpr.get('gate3_security_least_privilege', 0.0) * 100:.1f}%")
+    summary_table.add_row("Gate 4 (FinOps)", f"{gpr.get('gate4_finops_constraints', 0.0) * 100:.1f}%")
+    console.print(summary_table)
+
     console.print(
         f"Completed {summary['tasks_total']} task(s): "
         f"pass_rate={summary['pass_rate'] * 100:.1f}% | saved to {out_json}"
