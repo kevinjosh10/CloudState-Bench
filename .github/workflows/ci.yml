@@ -1,0 +1,58 @@
+name: CloudState-Bench CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  unit-tests-and-schemas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[sandbox,dev]"
+
+      - name: Validate all task schemas
+        run: cloudstate-bench validate-schemas --tasks-dir tasks_public
+
+      - name: Verify local Moto sandbox
+        run: cloudstate-bench sandbox-check --backend moto
+
+      - name: Run unit test suite
+        run: python -m unittest discover -s tests -v
+
+  live-task-validation:
+    needs: unit-tests-and-schemas
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_wrapper: false
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[sandbox]"
+
+      - name: Validate sample tasks end-to-end (baseline=FAIL, solution=PASS)
+        run: |
+          cloudstate-bench validate-tasks --tasks-dir tasks_public --task-id 02_kms_dynamodb_zero_downtime --backend moto
+          cloudstate-bench validate-tasks --tasks-dir tasks_public --task-id 04_iam_kms_s3_boundary --backend moto
+          cloudstate-bench validate-tasks --tasks-dir tasks_public --task-id 07_s3_bucket_policy_principal_lockdown --backend moto
