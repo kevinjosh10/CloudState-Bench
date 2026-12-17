@@ -38,7 +38,7 @@ def _overlay_solution(solution_dir: Path, workdir: Path, sandbox: AwsSandbox) ->
         else:
             shutil.copy2(item, dest)
 
-    solve_py = solution_dir / "solve.py"
+    solve_py = (solution_dir / "solve.py").resolve()
     if solve_py.is_file():
         env = os.environ.copy()
         env.update(sandbox.aws_env())
