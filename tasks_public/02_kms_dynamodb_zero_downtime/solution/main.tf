@@ -17,9 +17,11 @@ resource "aws_kms_key" "orders" {
 }
 
 resource "aws_dynamodb_table" "orders" {
-  name         = "orders_ledger"
-  billing_mode = "PAY_PER_REQUEST"
-  hash_key     = "order_id"
+  name           = "orders_ledger"
+  billing_mode   = "PROVISIONED"
+  read_capacity  = 5
+  write_capacity = 5
+  hash_key       = "order_id"
 
   attribute {
     name = "order_id"
