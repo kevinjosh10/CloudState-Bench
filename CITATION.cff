@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use CloudState-Bench in your research or model evaluations, please cite it as below."
+title: "CloudState-Bench: A Deterministic, Stateful, Multi-Gate Cloud Architecture & IaC Benchmark"
+authors:
+  - family-names: "Joshua"
+    given-names: "Kevin"
+repository-code: "https://github.com/kevinjosh10/CloudState-Bench"
+license: MIT
+version: 0.1.0
+date-released: 2026-12-17
+keywords:
+  - llm-evaluation
+  - cloud-architecture
+  - infrastructure-as-code
+  - terraform
+  - opentofu
+  - security
+  - finops
