@@ -19,8 +19,6 @@ from cloudstate_bench.cli import app
 from cloudstate_bench.gates import (
     RuntimeContext,
     assert_access_denied,
-    assert_role_allows,
-    assert_role_denies,
     evaluate_gate2,
     parse_junit_report,
 )
