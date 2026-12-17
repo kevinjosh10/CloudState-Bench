@@ -27,6 +27,7 @@ classifiers = [
 dependencies = [
     "boto3>=1.35.0",
     "pydantic>=2.8.0",
+    "pytest>=8.0.0",
     "PyYAML>=6.0.1",
     "rich>=13.7.0",
     "typer>=0.12.0",
@@ -41,7 +42,6 @@ eval = [
     "inspect-ai>=0.3.40",
 ]
 dev = [
-    "pytest>=8.0.0",
     "ruff>=0.6.0",
 ]
 
