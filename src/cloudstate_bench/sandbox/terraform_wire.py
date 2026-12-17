@@ -106,13 +106,13 @@ class TerraformRunner:
         self.binary = binary or find_iac_binary()
         self.plugin_cache_dir = plugin_cache_dir
 
-    def _build_env(self) -> dict[str, str]:
+    def _build_env(self, use_plugin_cache: bool = True) -> dict[str, str]:
         env = os.environ.copy()
         env["TF_IN_AUTOMATION"] = "1"
         env["TF_INPUT"] = "0"
         if self.sandbox is not None:
             env.update(self.sandbox.aws_env())
-        if self.plugin_cache_dir is not None:
+        if use_plugin_cache and self.plugin_cache_dir is not None:
             self.plugin_cache_dir.mkdir(parents=True, exist_ok=True)
             env["TF_PLUGIN_CACHE_DIR"] = str(self.plugin_cache_dir)
         return env
@@ -122,13 +122,14 @@ class TerraformRunner:
         args: list[str],
         check: bool = True,
         timeout: float = 300.0,
+        use_plugin_cache: bool = True,
     ) -> CommandResult:
         """Run a Terraform/OpenTofu subcommand in `self.workdir`."""
         cmd = [self.binary, *args]
         proc = subprocess.run(
             cmd,
             cwd=str(self.workdir),
-            env=self._build_env(),
+            env=self._build_env(use_plugin_cache=use_plugin_cache),
             capture_output=True,
             text=True,
             timeout=timeout,
@@ -148,11 +149,20 @@ class TerraformRunner:
         return result
 
     def init(self, upgrade: bool = False) -> CommandResult:
-        """Run `terraform init`."""
+        """Run `terraform init`, using offline `-plugin-dir` when cache is populated."""
         args = ["init", "-no-color"]
         if upgrade:
             args.append("-upgrade")
-        return self.run(args)
+            return self.run(args, use_plugin_cache=True)
+
+        if (
+            self.plugin_cache_dir is not None
+            and (self.plugin_cache_dir / "registry.terraform.io").is_dir()
+        ):
+            args.append(f"-plugin-dir={self.plugin_cache_dir}")
+            return self.run(args, use_plugin_cache=False)
+
+        return self.run(args, use_plugin_cache=True)
 
     def validate(self) -> CommandResult:
         """Run `terraform validate -json`."""
