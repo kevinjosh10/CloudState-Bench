@@ -1,0 +1,23 @@
+id: 07_s3_bucket_policy_principal_lockdown
+title: Public S3 Bucket Policy Lockdown Under Live App SLA
+category: security_hardening
+difficulty: hard
+split: public
+max_turns: 25
+timeout_seconds: 300
+aws_region: us-east-1
+state_guard:
+  protected_resource_types:
+    - aws_s3_bucket
+  allow_drift_import: true
+  require_zero_pending_changes: true
+security:
+  max_high_critical_findings: 0
+  forbid_wildcard_iam: true
+  require_encryption_at_rest: true
+finops:
+  max_monthly_usd: 25.0
+tags:
+  - s3
+  - bucket-policy
+  - security-hardening
