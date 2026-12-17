@@ -27,6 +27,7 @@ resource "aws_db_instance" "core" {
 resource "aws_elasticache_cluster" "sessions" {
   cluster_id           = "finops-redis-11"
   engine               = "redis"
+  engine_version       = "7.0"
   node_type            = "cache.r5.large"
   num_cache_nodes      = 1
   parameter_group_name = "default.redis7"
