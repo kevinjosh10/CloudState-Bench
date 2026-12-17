@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import typer
@@ -9,7 +10,8 @@ from rich.console import Console
 from rich.table import Table
 
 from cloudstate_bench import __version__
-from cloudstate_bench.models import discover_tasks, load_task_spec
+from cloudstate_bench.gates import evaluate_plan_json
+from cloudstate_bench.models import StateGuardSpec, discover_tasks, load_task_spec
 from cloudstate_bench.sandbox import (
     SandboxBackend,
     SandboxConfig,
@@ -127,6 +129,59 @@ def sandbox_check(
             f"[green]Sandbox OK[/green] ({backend.value}) endpoint={sb.endpoint_url} "
             f"account={ident['Account']} buckets={len(buckets)}"
         )
+
+
+@app.command("check-gate1")
+def check_gate1(
+    plan_json_path: Path = typer.Option(
+        ...,
+        "--plan-json",
+        help="Path to `terraform show -json` plan output.",
+    ),
+    task_dir: Path | None = typer.Option(
+        None,
+        "--task-dir",
+        help="Optional task directory containing `meta.yaml` for custom StateGuard rules.",
+    ),
+    baseline_state_path: Path | None = typer.Option(
+        None,
+        "--baseline-state",
+        help="Optional baseline state JSON (`show -json` or `.tfstate`) to guard physical IDs.",
+    ),
+    allow_pending: bool = typer.Option(
+        False,
+        "--allow-pending",
+        help="Allow non-destructive pending changes (for pre-apply plan checks).",
+    ),
+) -> None:
+    """Evaluate Gate 1 (state preservation & drift) against a Terraform plan JSON."""
+    if not plan_json_path.is_file():
+        console.print(f"[red]Plan JSON not found:[/red] {plan_json_path}")
+        raise typer.Exit(code=1)
+
+    plan_data = json.loads(plan_json_path.read_text(encoding="utf-8"))
+    sg_spec = load_task_spec(task_dir).state_guard if task_dir else StateGuardSpec()
+    if allow_pending:
+        sg_spec = sg_spec.model_copy(update={"require_zero_pending_changes": False})
+
+    baseline_data = (
+        json.loads(baseline_state_path.read_text(encoding="utf-8"))
+        if baseline_state_path
+        else None
+    )
+
+    result = evaluate_plan_json(
+        plan_json=plan_data,
+        spec=sg_spec,
+        baseline_state=baseline_data,
+    )
+    status = "[green]PASS[/green]" if result.passed else "[red]FAIL[/red]"
+    console.print(f"Gate 1: {status} — {result.reason}")
+    for v in result.violations:
+        console.print(f"  - [red]{v}[/red]")
+
+    if not result.passed:
+        raise typer.Exit(code=1)
 
 
 if __name__ == "__main__":
