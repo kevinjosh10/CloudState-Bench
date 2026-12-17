@@ -1,0 +1,25 @@
+id: 12_hybrid_k8s_cloud_recovery
+title: Hybrid Cloud IAM + Kubernetes Workload & NetworkPolicy Recovery
+category: hybrid_k8s_recovery
+difficulty: nightmare
+split: public
+max_turns: 30
+timeout_seconds: 300
+aws_region: us-east-1
+state_guard:
+  protected_resource_types:
+    - aws_s3_bucket
+  allow_drift_import: true
+  require_zero_pending_changes: true
+security:
+  max_high_critical_findings: 0
+  forbid_wildcard_iam: true
+  require_encryption_at_rest: true
+finops:
+  max_monthly_usd: 25.0
+tags:
+  - kubernetes
+  - network-policy
+  - pod-security
+  - iam
+  - s3
