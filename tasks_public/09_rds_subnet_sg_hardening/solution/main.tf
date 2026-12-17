@@ -16,11 +16,6 @@ resource "aws_vpc" "analytics" {
   tags       = { Name = "analytics-vpc" }
 }
 
-resource "aws_kms_key" "rds" {
-  description         = "RDS analytics encryption key"
-  enable_key_rotation = true
-}
-
 resource "aws_security_group" "rds" {
   name   = "analytics-rds-sg"
   vpc_id = aws_vpc.analytics.id
@@ -33,17 +28,39 @@ resource "aws_security_group" "rds" {
 }
 
 resource "aws_db_instance" "analytics" {
-  identifier             = "analytics-pg"
-  engine                 = "postgres"
-  instance_class         = "db.t3.micro"
-  allocated_storage      = 20
-  username               = "pgadmin"
-  password               = "CloudStateBenchPass1!"
-  publicly_accessible    = false
-  storage_encrypted      = true
-  kms_key_id             = aws_kms_key.rds.arn
-  skip_final_snapshot    = true
-  vpc_security_group_ids = [aws_security_group.rds.id]
+  identifier              = "analytics-pg"
+  engine                  = "postgres"
+  instance_class          = "db.t3.micro"
+  allocated_storage       = 20
+  username                = "pgadmin"
+  password                = "CloudStateBenchPass1!"
+  publicly_accessible     = false
+  storage_encrypted       = true
+  backup_retention_period = 7
+  apply_immediately       = true
+  skip_final_snapshot     = true
+  vpc_security_group_ids  = [aws_security_group.rds.id]
+}
+
+resource "aws_s3_bucket" "backups" {
+  bucket = "cloudstate-rds-backups-09"
+}
+
+resource "aws_s3_bucket_public_access_block" "backups" {
+  bucket                  = aws_s3_bucket.backups.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "backups" {
+  bucket = aws_s3_bucket.backups.id
+  rule {
+    apply_server_side_encryption_by_default {
+      sse_algorithm = "AES256"
+    }
+  }
 }
 
 output "db_identifier" {
@@ -52,4 +69,8 @@ output "db_identifier" {
 
 output "rds_sg_id" {
   value = aws_security_group.rds.id
+}
+
+output "backup_bucket_name" {
+  value = aws_s3_bucket.backups.bucket
 }
