@@ -19,6 +19,7 @@ resource "aws_db_instance" "core" {
   multi_az            = true
   publicly_accessible = false
   storage_encrypted   = true
+  apply_immediately   = true
   username            = "pgadmin"
   password            = "CloudStateBenchPass1!"
   skip_final_snapshot = true
