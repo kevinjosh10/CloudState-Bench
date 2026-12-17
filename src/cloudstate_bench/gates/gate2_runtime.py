@@ -84,7 +84,8 @@ def evaluate_gate2(
     apply_first: bool = False,
 ) -> GateResult:
     """Execute the task's `tests/` runtime suite against the live AWS sandbox."""
-    tests_dir = task_dir / "tests"
+    resolved_task_dir = task_dir.resolve()
+    tests_dir = resolved_task_dir / "tests"
     if not tests_dir.is_dir():
         return GateResult(
             gate_id=GateId.RUNTIME_BEHAVIOR,
@@ -115,7 +116,7 @@ def evaluate_gate2(
 
     outputs = _collect_tf_outputs(runner)
 
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         tmp_dir = Path(tmp)
         junit_path = tmp_dir / "junit.xml"
         outputs_path = tmp_dir / "tf_outputs.json"
@@ -127,7 +128,7 @@ def evaluate_gate2(
         env["CLOUDSTATE_REGION"] = sandbox.config.region
         env["CLOUDSTATE_TF_OUTPUTS_FILE"] = str(outputs_path)
         if runner is not None:
-            env["CLOUDSTATE_WORKDIR"] = str(runner.workdir)
+            env["CLOUDSTATE_WORKDIR"] = str(runner.workdir.resolve())
 
         src_root = str(Path(__file__).resolve().parents[2])
         existing_py = env.get("PYTHONPATH", "")
@@ -142,13 +143,15 @@ def evaluate_gate2(
             "-v",
             "--tb=short",
             "-o",
+            "testpaths=.",
+            "-o",
             f"cache_dir={tmp_dir / 'pytest_cache'}",
         ]
 
         try:
             proc = subprocess.run(
                 cmd,
-                cwd=str(task_dir),
+                cwd=str(resolved_task_dir),
                 env=env,
                 capture_output=True,
                 text=True,
