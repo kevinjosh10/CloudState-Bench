@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import typer
@@ -10,6 +11,7 @@ from rich.console import Console
 from rich.table import Table
 
 from cloudstate_bench import __version__
+from cloudstate_bench.eval_harness import run_openai_compat_task
 from cloudstate_bench.gates import (
     evaluate_gate2,
     evaluate_gate3,
@@ -31,7 +33,7 @@ from cloudstate_bench.sandbox import (
     create_sandbox,
     find_iac_binary,
 )
-from cloudstate_bench.scorer import save_results_json, score_task
+from cloudstate_bench.scorer import aggregate_results, save_results_json, score_task
 
 app = typer.Typer(
     name="cloudstate-bench",
@@ -413,6 +415,79 @@ def score_task_cmd(
 
     if not result.passed:
         raise typer.Exit(code=1)
+
+
+@app.command("run-eval")
+def run_eval_cmd(
+    tasks_dir: Path = typer.Option(
+        Path("tasks_public"),
+        "--tasks-dir",
+        help="Directory containing benchmark tasks.",
+    ),
+    model: str = typer.Option(
+        ...,
+        "--model",
+        help="Model ID (e.g. google/gemini-2.5-flash, anthropic/claude-opus-4).",
+    ),
+    base_url: str = typer.Option(
+        "https://openrouter.ai/api/v1",
+        "--base-url",
+        help="OpenAI-compatible API base URL.",
+    ),
+    api_key_env: str = typer.Option(
+        "OPENROUTER_API_KEY",
+        "--api-key-env",
+        help="Environment variable holding the API key.",
+    ),
+    backend: SandboxBackend = typer.Option(
+        SandboxBackend.MOTO,
+        "--backend",
+        help="AWS sandbox backend (`moto` or `localstack`).",
+    ),
+    task_id: str | None = typer.Option(
+        None,
+        "--task-id",
+        help="Optional single task ID filter.",
+    ),
+    out_json: Path = typer.Option(
+        Path("results/latest_eval.json"),
+        "--out-json",
+        help="Output JSON path for run results and leaderboard summary.",
+    ),
+) -> None:
+    """Run the multi-turn agent harness across benchmark tasks."""
+    api_key = os.environ.get(api_key_env, "")
+    if not api_key:
+        console.print(f"[red]Missing API key in env var {api_key_env}.[/red]")
+        raise typer.Exit(code=1)
+
+    tasks = discover_tasks(tasks_dir)
+    if task_id:
+        tasks = [(p, s) for p, s in tasks if s.id == task_id]
+    if not tasks:
+        console.print(f"[yellow]No matching tasks found in {tasks_dir}.[/yellow]")
+        raise typer.Exit(code=1)
+
+    results = []
+    for t_dir, spec in tasks:
+        console.print(f"Running [cyan]{spec.id}[/cyan] on [magenta]{model}[/magenta]...")
+        res = run_openai_compat_task(
+            task_dir=t_dir,
+            model=model,
+            base_url=base_url,
+            api_key=api_key,
+            backend=backend,
+        )
+        results.append(res)
+        st = "[green]PASS[/green]" if res.passed else f"[red]FAIL ({res.primary_failure_gate})[/red]"
+        console.print(f"  -> {st} turns={res.turns_used} cost=${res.cost_usd:.4f}")
+
+    save_results_json(results, out_json)
+    summary = aggregate_results(results)["leaderboard"][0]
+    console.print(
+        f"Completed {summary['tasks_total']} task(s): "
+        f"pass_rate={summary['pass_rate'] * 100:.1f}% | saved to {out_json}"
+    )
 
 
 if __name__ == "__main__":
