@@ -1,0 +1,35 @@
+services:
+  localstack:
+    image: localstack/localstack:latest
+    environment:
+      - SERVICES=s3,iam,sts,kms,dynamodb,ec2,rds,sqs,elasticache
+      - AWS_DEFAULT_REGION=us-east-1
+      - ENFORCE_IAM=1
+    networks:
+      - airgap_net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  evaluator:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    depends_on:
+      localstack:
+        condition: service_healthy
+    environment:
+      - AWS_ENDPOINT_URL=http://localstack:4566
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+      - AWS_DEFAULT_REGION=us-east-1
+    networks:
+      - airgap_net
+    command: ["sandbox-check", "--backend", "localstack"]
+
+networks:
+  airgap_net:
+    driver: bridge
+    internal: true
