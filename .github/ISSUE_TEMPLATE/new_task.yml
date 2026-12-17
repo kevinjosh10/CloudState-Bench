@@ -1,0 +1,31 @@
+name: Propose New Benchmark Task
+description: Suggest a new stateful, security, IAM, or FinOps CloudState-Bench task
+title: "[Task]: "
+labels: ["new-task"]
+body:
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - zero_downtime_refactor
+        - iam_kms_vpc_debug
+        - security_hardening
+        - finops_squeeze
+        - hybrid_k8s_recovery
+    validations:
+      required: true
+  - type: textarea
+    id: scenario
+    attributes:
+      label: Cloud Architecture & Failure Scenario
+      description: Describe the pre-deployed state, injected drift/bug, and why frontier models fail on it.
+    validations:
+      required: true
+  - type: textarea
+    id: gates
+    attributes:
+      label: 4-Gate Verification Criteria
+      description: List Gate 1 protected resources, Gate 2 positive/negative runtime checks, Gate 3 security rules, and Gate 4 budget cap.
+    validations:
+      required: true
