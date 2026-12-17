@@ -10,8 +10,15 @@ from rich.console import Console
 from rich.table import Table
 
 from cloudstate_bench import __version__
-from cloudstate_bench.gates import evaluate_gate2, evaluate_plan_json
-from cloudstate_bench.models import StateGuardSpec, discover_tasks, load_task_spec
+from cloudstate_bench.gates import evaluate_gate2, evaluate_gate3, evaluate_plan_json
+from cloudstate_bench.models import (
+    FinOpsSpec,
+    StateGuardSpec,
+    TaskCategory,
+    TaskSpec,
+    discover_tasks,
+    load_task_spec,
+)
 from cloudstate_bench.sandbox import (
     SandboxBackend,
     SandboxConfig,
@@ -222,6 +229,55 @@ def check_gate2(
 
     status = "[green]PASS[/green]" if result.passed else "[red]FAIL[/red]"
     console.print(f"Gate 2: {status} — {result.reason}")
+    for v in result.violations:
+        console.print(f"  - [red]{v}[/red]")
+
+    if not result.passed:
+        raise typer.Exit(code=1)
+
+
+@app.command("check-gate3")
+def check_gate3(
+    workdir: Path = typer.Option(
+        ...,
+        "--workdir",
+        help="Terraform workspace directory to audit.",
+    ),
+    plan_json_path: Path | None = typer.Option(
+        None,
+        "--plan-json",
+        help="Optional pre-generated `terraform show -json` plan output.",
+    ),
+    task_dir: Path | None = typer.Option(
+        None,
+        "--task-dir",
+        help="Optional task directory containing `meta.yaml` for custom SecuritySpec.",
+    ),
+) -> None:
+    """Evaluate Gate 3 (static security & least-privilege posture) on a workspace."""
+    if not workdir.is_dir():
+        console.print(f"[red]Workdir not found:[/red] {workdir}")
+        raise typer.Exit(code=1)
+
+    spec = (
+        load_task_spec(task_dir)
+        if task_dir
+        else TaskSpec(
+            id="ad_hoc_gate3",
+            title="Ad-hoc Gate 3 security scan",
+            category=TaskCategory.SECURITY_HARDENING,
+            finops=FinOpsSpec(max_monthly_usd=1000.0),
+        )
+    )
+    plan_data = (
+        json.loads(plan_json_path.read_text(encoding="utf-8"))
+        if plan_json_path and plan_json_path.is_file()
+        else None
+    )
+
+    result = evaluate_gate3(workdir=workdir, spec=spec, plan_json=plan_data)
+    status = "[green]PASS[/green]" if result.passed else "[red]FAIL[/red]"
+    console.print(f"Gate 3: {status} — {result.reason}")
     for v in result.violations:
         console.print(f"  - [red]{v}[/red]")
 
