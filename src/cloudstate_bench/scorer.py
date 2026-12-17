@@ -45,6 +45,8 @@ def score_task(
     apply_first: bool = False,
     cost_usd: float = 0.0,
     latency_seconds: float | None = None,
+    prompt_tokens: int = 0,
+    completion_tokens: int = 0,
     total_tokens: int = 0,
     turns_used: int = 0,
     plugin_cache_dir: Path | None = None,
@@ -99,7 +101,9 @@ def score_task(
         gates=gates,
         cost_usd=cost_usd,
         latency_seconds=elapsed,
-        total_tokens=total_tokens,
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
+        total_tokens=total_tokens or (prompt_tokens + completion_tokens),
         turns_used=turns_used,
     )
 
@@ -118,6 +122,10 @@ def aggregate_results(results: list[TaskEvalResult]) -> dict[str, Any]:
         avg_cost = round(total_cost / total, 4) if total else 0.0
         avg_latency = round(sum(r.latency_seconds for r in items) / total, 3) if total else 0.0
         avg_turns = round(sum(r.turns_used for r in items) / total, 2) if total else 0.0
+        total_prompt = sum(r.prompt_tokens for r in items)
+        total_completion = sum(r.completion_tokens for r in items)
+        total_toks = sum(r.total_tokens for r in items)
+        avg_toks = round(total_toks / total, 1) if total else 0.0
 
         gate_pass_counts: dict[str, int] = {g.value: 0 for g in GateId}
         primary_failures: dict[str, int] = {g.value: 0 for g in GateId}
@@ -144,6 +152,10 @@ def aggregate_results(results: list[TaskEvalResult]) -> dict[str, Any]:
                 "avg_cost_usd": avg_cost,
                 "avg_latency_seconds": avg_latency,
                 "avg_turns": avg_turns,
+                "total_prompt_tokens": total_prompt,
+                "total_completion_tokens": total_completion,
+                "total_tokens": total_toks,
+                "avg_tokens": avg_toks,
                 "gate_pass_rates": gate_pass_rates,
                 "primary_failure_breakdown": primary_failures,
             }
