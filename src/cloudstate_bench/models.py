@@ -123,6 +123,8 @@ class TaskEvalResult(BaseModel):
     primary_failure_gate: GateId | None = None
     cost_usd: float = Field(default=0.0, ge=0.0)
     latency_seconds: float = Field(default=0.0, ge=0.0)
+    prompt_tokens: int = Field(default=0, ge=0)
+    completion_tokens: int = Field(default=0, ge=0)
     total_tokens: int = Field(default=0, ge=0)
     turns_used: int = Field(default=0, ge=0)
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
