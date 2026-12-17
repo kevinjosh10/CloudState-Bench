@@ -24,7 +24,7 @@ A task scores `1` (PASS) **only if every gate passes**:
 - [x] **Phase 3:** Gate 1 Engine — State preservation & drift analyzer (`terraform plan -json`)
 - [x] **Phase 4:** Gate 2 Engine — Live runtime behavioral & negative security test runner (`pytest` + `boto3`)
 - [x] **Phase 5:** Gate 3 Engine — Static security & IAM least-privilege AST auditor
-- [ ] **Phase 6:** Gate 4 Engine — FinOps cost estimator & resource-constraint grader
+- [x] **Phase 6:** Gate 4 Engine — FinOps cost estimator & resource-constraint grader
 - [ ] **Phase 7:** Unified 4-Gate composite scorer & failure taxonomy aggregator
 - [ ] **Phase 8:** `inspect_ai` native benchmark & multi-turn air-gapped agent harness
 - [ ] **Phase 9:** Zero-cost task validation pipeline (`workspace/` = FAIL, `solution/` = PASS)
@@ -46,6 +46,7 @@ cloudstate-bench sandbox-check --backend moto
 cloudstate-bench check-gate1 --plan-json path/to/plan.json
 cloudstate-bench check-gate2 --task-dir path/to/task --backend moto
 cloudstate-bench check-gate3 --workdir path/to/workspace --plan-json path/to/plan.json
+cloudstate-bench check-gate4 --workdir path/to/workspace --plan-json path/to/plan.json
 python -m unittest discover -s tests -v
 ```
 
