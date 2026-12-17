@@ -10,6 +10,12 @@ from cloudstate_bench.gates.gate2_runtime import (
     evaluate_gate2,
     parse_junit_report,
 )
+from cloudstate_bench.gates.gate3_security import (
+    audit_plan_security,
+    evaluate_gate3,
+    parse_checkov_json,
+    run_checkov_scan,
+)
 from cloudstate_bench.gates.runtime_helpers import (
     RuntimeContext,
     assert_access_denied,
@@ -23,11 +29,15 @@ __all__ = [
     "assert_access_denied",
     "assert_role_allows",
     "assert_role_denies",
+    "audit_plan_security",
     "evaluate_gate1",
     "evaluate_gate2",
+    "evaluate_gate3",
     "evaluate_plan_json",
     "evaluate_role_permission",
     "extract_protected_ids",
     "extract_protected_ids_any",
+    "parse_checkov_json",
     "parse_junit_report",
+    "run_checkov_scan",
 ]
