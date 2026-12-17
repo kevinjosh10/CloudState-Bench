@@ -15,7 +15,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from cloudstate_bench.cli import app
 from cloudstate_bench.models import GateId, GateResult, TaskEvalResult
 from cloudstate_bench.sandbox import SandboxConfig
-from cloudstate_bench.validator import TaskValidationReport, validate_all_tasks, validate_single_task
+from cloudstate_bench.validator import (
+    TaskValidationReport,
+    validate_all_tasks,
+    validate_single_task,
+)
 
 
 def _mock_sandbox() -> MagicMock:
