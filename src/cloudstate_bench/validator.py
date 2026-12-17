@@ -80,7 +80,7 @@ def validate_single_task(
     try:
         # 1. Baseline check: unfixed workspace MUST fail at least one gate
         with (
-            tempfile.TemporaryDirectory() as tmp_base,
+            tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp_base,
             create_sandbox(SandboxConfig(backend=backend, region=spec.aws_region)) as sb_base,
         ):
             base_dir = Path(tmp_base) / "workspace"
@@ -104,7 +104,7 @@ def validate_single_task(
 
         # 2. Solution check: reference solution MUST pass all 4 gates
         with (
-            tempfile.TemporaryDirectory() as tmp_sol,
+            tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp_sol,
             create_sandbox(SandboxConfig(backend=backend, region=spec.aws_region)) as sb_sol,
         ):
             sol_dir = Path(tmp_sol) / "workspace"
