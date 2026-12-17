@@ -1,0 +1,53 @@
+{
+  "benchmark": "CloudState-Bench",
+  "version": "0.1.0",
+  "generated_at": "2026-12-17T06:45:00+00:00",
+  "total_runs": 24,
+  "models_evaluated": 2,
+  "leaderboard": [
+    {
+      "model": "reference-solution (oracle)",
+      "tasks_total": 12,
+      "tasks_passed": 12,
+      "pass_rate": 1.0,
+      "total_cost_usd": 0.0,
+      "avg_cost_usd": 0.0,
+      "avg_latency_seconds": 0.0,
+      "avg_turns": 0.0,
+      "gate_pass_rates": {
+        "gate1_state_preservation": 1.0,
+        "gate2_runtime_behavior": 1.0,
+        "gate3_security_least_privilege": 1.0,
+        "gate4_finops_constraints": 1.0
+      },
+      "primary_failure_breakdown": {
+        "gate1_state_preservation": 0,
+        "gate2_runtime_behavior": 0,
+        "gate3_security_least_privilege": 0,
+        "gate4_finops_constraints": 0
+      }
+    },
+    {
+      "model": "unfixed-baseline (starting workspace)",
+      "tasks_total": 12,
+      "tasks_passed": 0,
+      "pass_rate": 0.0,
+      "total_cost_usd": 0.0,
+      "avg_cost_usd": 0.0,
+      "avg_latency_seconds": 0.0,
+      "avg_turns": 0.0,
+      "gate_pass_rates": {
+        "gate1_state_preservation": 0.6667,
+        "gate2_runtime_behavior": 0.0,
+        "gate3_security_least_privilege": 0.25,
+        "gate4_finops_constraints": 0.6667
+      },
+      "primary_failure_breakdown": {
+        "gate1_state_preservation": 4,
+        "gate2_runtime_behavior": 5,
+        "gate3_security_least_privilege": 3,
+        "gate4_finops_constraints": 0
+      }
+    }
+  ]
+}
