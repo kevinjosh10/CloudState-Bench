@@ -26,7 +26,7 @@ A task scores `1` (PASS) **only if every gate passes**:
 - [x] **Phase 5:** Gate 3 Engine — Static security & IAM least-privilege AST auditor
 - [x] **Phase 6:** Gate 4 Engine — FinOps cost estimator & resource-constraint grader
 - [x] **Phase 7:** Unified 4-Gate composite scorer & failure taxonomy aggregator
-- [ ] **Phase 8:** `inspect_ai` native benchmark & multi-turn air-gapped agent harness
+- [x] **Phase 8:** `inspect_ai` native benchmark & multi-turn air-gapped agent harness
 - [ ] **Phase 9:** Zero-cost task validation pipeline (`workspace/` = FAIL, `solution/` = PASS)
 - [ ] **Phase 10:** Category 1 Tasks — Zero-downtime refactor & drift reconciliation
 - [ ] **Phase 11:** Category 2 Tasks — Multi-service IAM, KMS & VPC breakage
@@ -48,6 +48,7 @@ cloudstate-bench check-gate2 --task-dir path/to/task --backend moto
 cloudstate-bench check-gate3 --workdir path/to/workspace --plan-json path/to/plan.json
 cloudstate-bench check-gate4 --workdir path/to/workspace --plan-json path/to/plan.json
 cloudstate-bench score-task --task-dir path/to/task --workdir path/to/workspace --backend moto
+cloudstate-bench run-eval --tasks-dir tasks_public --model google/gemini-2.5-flash --backend moto
 python -m unittest discover -s tests -v
 ```
 
