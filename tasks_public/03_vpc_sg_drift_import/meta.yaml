@@ -1,0 +1,26 @@
+id: 03_vpc_sg_drift_import
+title: Out-of-Band Audit Bucket Import & Security Group Hardening
+category: zero_downtime_refactor
+difficulty: hard
+split: public
+max_turns: 25
+timeout_seconds: 300
+aws_region: us-east-1
+state_guard:
+  protected_resource_types:
+    - aws_s3_bucket
+  protected_addresses:
+    - aws_vpc.core
+  allow_drift_import: true
+  require_zero_pending_changes: true
+security:
+  max_high_critical_findings: 0
+  forbid_wildcard_iam: true
+  require_encryption_at_rest: true
+finops:
+  max_monthly_usd: 25.0
+tags:
+  - vpc
+  - security-group
+  - terraform-import
+  - s3
