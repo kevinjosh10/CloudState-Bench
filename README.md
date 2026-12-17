@@ -33,7 +33,7 @@ A task scores `1` (PASS) **only if every gate passes**:
 - [x] **Phase 12:** Category 3 Tasks — Security hardening under live functional SLA
 - [x] **Phase 13:** Category 4 & 5 Tasks — FinOps cost-squeeze & hybrid Cloud/K8s recovery
 - [x] **Phase 14:** Docker air-gapped sandbox + GitHub Actions CI/CD verification
-- [ ] **Phase 15:** Calibration run, failure taxonomy report & interactive Pareto leaderboard (`docs/`)
+- [x] **Phase 15:** Calibration run, failure taxonomy report & interactive Pareto leaderboard (`docs/`)
 
 ---
 
@@ -50,6 +50,7 @@ cloudstate-bench check-gate4 --workdir path/to/workspace --plan-json path/to/pla
 cloudstate-bench score-task --task-dir path/to/task --workdir path/to/workspace --backend moto
 cloudstate-bench run-eval --tasks-dir tasks_public --model google/gemini-2.5-flash --backend moto
 cloudstate-bench validate-tasks --tasks-dir tasks_public --backend moto
+cloudstate-bench build-leaderboard --results-dir results --out-json docs/data/leaderboard.json
 python -m unittest discover -s tests -v
 
 # Air-gapped Docker + LocalStack evaluation
