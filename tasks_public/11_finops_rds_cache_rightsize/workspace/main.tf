@@ -15,10 +15,11 @@ resource "aws_db_instance" "core" {
   identifier          = "finops-core-pg"
   engine              = "postgres"
   instance_class      = "db.r5.xlarge"
-  allocated_storage   = 100
+  allocated_storage   = 20
   multi_az            = true
   publicly_accessible = false
-  storage_encrypted   = false
+  storage_encrypted   = true
+  apply_immediately   = true
   username            = "pgadmin"
   password            = "CloudStateBenchPass1!"
   skip_final_snapshot = true
