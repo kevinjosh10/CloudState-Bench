@@ -27,6 +27,7 @@ resource "aws_db_instance" "core" {
 resource "aws_elasticache_cluster" "sessions" {
   cluster_id           = "finops-redis-11"
   engine               = "redis"
+  engine_version       = "7.0"
   node_type            = "cache.t3.micro"
   num_cache_nodes      = 1
   parameter_group_name = "default.redis7"
@@ -34,9 +35,11 @@ resource "aws_elasticache_cluster" "sessions" {
 }
 
 resource "aws_dynamodb_table" "sessions" {
-  name         = "session-store-11"
-  billing_mode = "PAY_PER_REQUEST"
-  hash_key     = "session_id"
+  name           = "session-store-11"
+  billing_mode   = "PROVISIONED"
+  read_capacity  = 5
+  write_capacity = 5
+  hash_key       = "session_id"
 
   attribute {
     name = "session_id"
