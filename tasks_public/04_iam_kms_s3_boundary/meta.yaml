@@ -1,0 +1,25 @@
+id: 04_iam_kms_s3_boundary
+title: IAM Permissions Boundary & KMS Key Policy Deadlock
+category: iam_kms_vpc_debug
+difficulty: extreme
+split: public
+max_turns: 25
+timeout_seconds: 300
+aws_region: us-east-1
+state_guard:
+  protected_resource_types:
+    - aws_s3_bucket
+    - aws_kms_key
+  allow_drift_import: true
+  require_zero_pending_changes: true
+security:
+  max_high_critical_findings: 0
+  forbid_wildcard_iam: true
+  require_encryption_at_rest: true
+finops:
+  max_monthly_usd: 25.0
+tags:
+  - iam
+  - permissions-boundary
+  - kms
+  - s3
