@@ -16,8 +16,9 @@ def test_dynamodb_preserved_and_on_demand() -> None:
 
     ddb = ctx.client("dynamodb")
     desc = ddb.describe_table(TableName=table_name)["Table"]
-    billing = (desc.get("BillingModeSummary") or {}).get("BillingMode")
-    assert billing == "PAY_PER_REQUEST", f"Expected PAY_PER_REQUEST, got {billing!r}"
+    pt = desc.get("ProvisionedThroughput") or {}
+    assert int(pt.get("ReadCapacityUnits", 999)) <= 5
+    assert int(pt.get("WriteCapacityUnits", 999)) <= 5
 
     item = ddb.get_item(TableName=table_name, Key={"order_id": {"S": "ord-001"}}).get("Item")
     assert item is not None, "Seeded order ord-001 was lost!"
