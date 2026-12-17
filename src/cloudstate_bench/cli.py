@@ -31,6 +31,7 @@ from cloudstate_bench.sandbox import (
     create_sandbox,
     find_iac_binary,
 )
+from cloudstate_bench.scorer import save_results_json, score_task
 
 app = typer.Typer(
     name="cloudstate-bench",
@@ -338,6 +339,77 @@ def check_gate4(
     console.print(f"Gate 4: {status} — {result.reason}")
     for v in result.violations:
         console.print(f"  - [red]{v}[/red]")
+
+    if not result.passed:
+        raise typer.Exit(code=1)
+
+
+@app.command("score-task")
+def score_task_cmd(
+    task_dir: Path = typer.Option(
+        ...,
+        "--task-dir",
+        help="Task directory containing `meta.yaml`, `prompt.md`, and `tests/`.",
+    ),
+    workdir: Path = typer.Option(
+        ...,
+        "--workdir",
+        help="Terraform workspace directory to evaluate.",
+    ),
+    backend: SandboxBackend = typer.Option(
+        SandboxBackend.MOTO,
+        "--backend",
+        help="AWS sandbox backend (`moto` or `localstack`).",
+    ),
+    model_name: str = typer.Option(
+        "reference",
+        "--model",
+        help="Model identifier recorded in evaluation output.",
+    ),
+    apply_first: bool = typer.Option(
+        False,
+        "--apply",
+        help="Run `terraform apply` before evaluating all 4 gates.",
+    ),
+    out_json: Path | None = typer.Option(
+        None,
+        "--out-json",
+        help="Optional output JSON path for full TaskEvalResult + summary.",
+    ),
+) -> None:
+    """Run all 4 deterministic gates on a task workspace and report composite PASS/FAIL."""
+    if not workdir.is_dir():
+        console.print(f"[red]Workdir not found:[/red] {workdir}")
+        raise typer.Exit(code=1)
+
+    spec = load_task_spec(task_dir)
+    with create_sandbox(SandboxConfig(backend=backend, region=spec.aws_region)) as sb:
+        result = score_task(
+            task_dir=task_dir,
+            workdir=workdir,
+            sandbox=sb,
+            model_name=model_name,
+            apply_first=apply_first,
+        )
+
+    table = Table(title=f"CloudState-Bench Score: {result.task_id} ({result.model})")
+    table.add_column("Gate", style="cyan")
+    table.add_column("Status")
+    table.add_column("Reason")
+    for g in result.gates:
+        st = "[green]PASS[/green]" if g.passed else "[red]FAIL[/red]"
+        table.add_row(g.gate_id.value, st, g.reason)
+    console.print(table)
+
+    overall = "[green]PASS[/green]" if result.passed else "[red]FAIL[/red]"
+    console.print(
+        f"Overall: {overall} | primary_failure_gate={result.primary_failure_gate} | "
+        f"latency={result.latency_seconds}s"
+    )
+
+    if out_json is not None:
+        save_results_json([result], out_json)
+        console.print(f"Saved result JSON to {out_json}")
 
     if not result.passed:
         raise typer.Exit(code=1)
