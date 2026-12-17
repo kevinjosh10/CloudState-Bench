@@ -10,7 +10,12 @@ from rich.console import Console
 from rich.table import Table
 
 from cloudstate_bench import __version__
-from cloudstate_bench.gates import evaluate_gate2, evaluate_gate3, evaluate_plan_json
+from cloudstate_bench.gates import (
+    evaluate_gate2,
+    evaluate_gate3,
+    evaluate_gate4,
+    evaluate_plan_json,
+)
 from cloudstate_bench.models import (
     FinOpsSpec,
     StateGuardSpec,
@@ -278,6 +283,59 @@ def check_gate3(
     result = evaluate_gate3(workdir=workdir, spec=spec, plan_json=plan_data)
     status = "[green]PASS[/green]" if result.passed else "[red]FAIL[/red]"
     console.print(f"Gate 3: {status} — {result.reason}")
+    for v in result.violations:
+        console.print(f"  - [red]{v}[/red]")
+
+    if not result.passed:
+        raise typer.Exit(code=1)
+
+
+@app.command("check-gate4")
+def check_gate4(
+    workdir: Path = typer.Option(
+        ...,
+        "--workdir",
+        help="Terraform workspace directory to evaluate.",
+    ),
+    plan_json_path: Path = typer.Option(
+        ...,
+        "--plan-json",
+        help="Path to `terraform show -json` plan output.",
+    ),
+    task_dir: Path | None = typer.Option(
+        None,
+        "--task-dir",
+        help="Optional task directory containing `meta.yaml` for FinOpsSpec.",
+    ),
+    max_monthly_usd: float = typer.Option(
+        250.0,
+        "--max-monthly-usd",
+        help="Budget ceiling in USD/month when `--task-dir` is omitted.",
+    ),
+) -> None:
+    """Evaluate Gate 4 (FinOps monthly budget & resource constraints)."""
+    if not workdir.is_dir():
+        console.print(f"[red]Workdir not found:[/red] {workdir}")
+        raise typer.Exit(code=1)
+    if not plan_json_path.is_file():
+        console.print(f"[red]Plan JSON not found:[/red] {plan_json_path}")
+        raise typer.Exit(code=1)
+
+    spec = (
+        load_task_spec(task_dir)
+        if task_dir
+        else TaskSpec(
+            id="ad_hoc_gate4",
+            title="Ad-hoc Gate 4 FinOps scan",
+            category=TaskCategory.FINOPS_SQUEEZE,
+            finops=FinOpsSpec(max_monthly_usd=max_monthly_usd),
+        )
+    )
+    plan_data = json.loads(plan_json_path.read_text(encoding="utf-8"))
+    result = evaluate_gate4(workdir=workdir, spec=spec, plan_json=plan_data)
+
+    status = "[green]PASS[/green]" if result.passed else "[red]FAIL[/red]"
+    console.print(f"Gate 4: {status} — {result.reason}")
     for v in result.violations:
         console.print(f"  - [red]{v}[/red]")
 
