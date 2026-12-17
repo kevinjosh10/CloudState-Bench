@@ -10,11 +10,12 @@ from rich.console import Console
 from rich.table import Table
 
 from cloudstate_bench import __version__
-from cloudstate_bench.gates import evaluate_plan_json
+from cloudstate_bench.gates import evaluate_gate2, evaluate_plan_json
 from cloudstate_bench.models import StateGuardSpec, discover_tasks, load_task_spec
 from cloudstate_bench.sandbox import (
     SandboxBackend,
     SandboxConfig,
+    TerraformRunner,
     create_sandbox,
     find_iac_binary,
 )
@@ -177,6 +178,50 @@ def check_gate1(
     )
     status = "[green]PASS[/green]" if result.passed else "[red]FAIL[/red]"
     console.print(f"Gate 1: {status} — {result.reason}")
+    for v in result.violations:
+        console.print(f"  - [red]{v}[/red]")
+
+    if not result.passed:
+        raise typer.Exit(code=1)
+
+
+@app.command("check-gate2")
+def check_gate2(
+    task_dir: Path = typer.Option(
+        ...,
+        "--task-dir",
+        help="Task directory containing `meta.yaml`, `prompt.md`, and `tests/`.",
+    ),
+    workdir: Path | None = typer.Option(
+        None,
+        "--workdir",
+        help="Optional Terraform workspace directory to export outputs from.",
+    ),
+    backend: SandboxBackend = typer.Option(
+        SandboxBackend.MOTO,
+        "--backend",
+        help="AWS sandbox backend (`moto` or `localstack`).",
+    ),
+    apply_first: bool = typer.Option(
+        False,
+        "--apply",
+        help="Run `terraform apply` in `--workdir` before executing runtime tests.",
+    ),
+) -> None:
+    """Evaluate Gate 2 (live runtime behavioral tests) against an AWS sandbox."""
+    spec = load_task_spec(task_dir)
+    with create_sandbox(SandboxConfig(backend=backend, region=spec.aws_region)) as sb:
+        runner = TerraformRunner(workdir=workdir, sandbox=sb) if workdir else None
+        result = evaluate_gate2(
+            task_dir=task_dir,
+            sandbox=sb,
+            spec=spec,
+            runner=runner,
+            apply_first=apply_first,
+        )
+
+    status = "[green]PASS[/green]" if result.passed else "[red]FAIL[/red]"
+    console.print(f"Gate 2: {status} — {result.reason}")
     for v in result.violations:
         console.print(f"  - [red]{v}[/red]")
 
