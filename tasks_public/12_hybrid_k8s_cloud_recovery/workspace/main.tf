@@ -1,0 +1,53 @@
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.0"
+    }
+  }
+}
+
+provider "aws" {
+  region = "us-east-1"
+}
+
+resource "aws_s3_bucket" "config" {
+  bucket = "cloudstate-k8s-cfg-12"
+}
+
+resource "aws_iam_role" "irsa" {
+  name = "k8s-api-irsa-role"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect    = "Allow"
+        Principal = { Service = "eks.amazonaws.com" }
+        Action    = "sts:AssumeRole"
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "irsa" {
+  name = "k8s-api-irsa-policy"
+  role = aws_iam_role.irsa.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = "*"
+        Resource = "*"
+      }
+    ]
+  })
+}
+
+output "config_bucket_name" {
+  value = aws_s3_bucket.config.bucket
+}
+
+output "irsa_role_name" {
+  value = aws_iam_role.irsa.name
+}
