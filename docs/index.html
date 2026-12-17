@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CloudState-Bench — Stateful Cloud Architecture &amp; IaC Leaderboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #121826;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #34d399;
+      --red: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 1120px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    header { margin-bottom: 2rem; border-bottom: 1px solid var(--border); padding-bottom: 1.25rem; }
+    h1 { margin: 0 0 0.4rem; font-size: 2rem; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); margin: 0; }
+    .badges { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; }
+    .badge {
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      color: var(--accent);
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.25rem; margin-bottom: 1.5rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+    }
+    .card h2 { margin: 0 0 0.75rem; font-size: 1.05rem; color: #f8fafc; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .pass { color: var(--green); font-weight: 600; }
+    .fail { color: var(--red); font-weight: 600; }
+    footer { margin-top: 2rem; color: var(--muted); font-size: 0.85rem; }
+    a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>CloudState-Bench</h1>
+      <p class="subtitle">
+        Deterministic, stateful, 4-gate Cloud Architecture &amp; IaC benchmark (State Preservation &middot; Live Runtime &middot; Least-Privilege Security &middot; FinOps).
+      </p>
+      <div class="badges">
+        <span class="badge">Gate 1: Zero Destructive Replacement</span>
+        <span class="badge">Gate 2: Live Moto / LocalStack Runtime</span>
+        <span class="badge">Gate 3: IAM AST + Checkov</span>
+        <span class="badge">Gate 4: Hard FinOps Budget Cap</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Pass Rate (%) vs. Avg Cost per Task ($)</h2>
+        <canvas id="paretoChart" height="220"></canvas>
+      </div>
+      <div class="card">
+        <h2>Per-Gate Pass Rate Breakdown (%)</h2>
+        <canvas id="gateChart" height="220"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Leaderboard</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th class="num">Pass Rate</th>
+              <th class="num">Solved</th>
+              <th class="num">Avg Cost</th>
+              <th class="num">Gate 1 (State)</th>
+              <th class="num">Gate 2 (Runtime)</th>
+              <th class="num">Gate 3 (Security)</th>
+              <th class="num">Gate 4 (FinOps)</th>
+            </tr>
+          </thead>
+          <tbody id="lbBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <footer>
+      Reproduce or submit frontier model runs via
+      <a href="https://github.com/kevinjosh10/CloudState-Bench">github.com/kevinjosh10/CloudState-Bench</a>.
+    </footer>
+  </div>
+
+  <script>
+    async function loadLeaderboard() {
+      const resp = await fetch("data/leaderboard.json");
+      const data = await resp.json();
+      const rows = data.leaderboard || [];
+
+      const tbody = document.getElementById("lbBody");
+      tbody.innerHTML = rows.map(r => {
+        const g = r.gate_pass_rates || {};
+        const pct = (r.pass_rate * 100).toFixed(1);
+        const cls = r.pass_rate >= 0.6 ? "pass" : (r.pass_rate === 0 ? "fail" : "");
+        return `
+          <tr>
+            <td><code>${r.model}</code></td>
+            <td class="num ${cls}">${pct}%</td>
+            <td class="num">${r.tasks_passed}/${r.tasks_total}</td>
+            <td class="num">$${Number(r.avg_cost_usd).toFixed(4)}</td>
+            <td class="num">${((g.gate1_state_preservation || 0) * 100).toFixed(0)}%</td>
+            <td class="num">${((g.gate2_runtime_behavior || 0) * 100).toFixed(0)}%</td>
+            <td class="num">${((g.gate3_security_least_privilege || 0) * 100).toFixed(0)}%</td>
+            <td class="num">${((g.gate4_finops_constraints || 0) * 100).toFixed(0)}%</td>
+          </tr>
+        `;
+      }).join("");
+
+      new Chart(document.getElementById("paretoChart"), {
+        type: "scatter",
+        data: {
+          datasets: [{
+            label: "Models",
+            data: rows.map(r => ({ x: r.avg_cost_usd, y: r.pass_rate * 100, label: r.model })),
+            backgroundColor: "#38bdf8",
+            pointRadius: 7
+          }]
+        },
+        options: {
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: ctx => `${ctx.raw.label}: ${ctx.raw.y.toFixed(1)}% ($${ctx.raw.x.toFixed(4)})`
+              }
+            }
+          },
+          scales: {
+            x: { title: { display: true, text: "Avg Cost per Task ($)", color: "#94a3b8" }, ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } },
+            y: { min: 0, max: 105, title: { display: true, text: "Pass Rate (%)", color: "#94a3b8" }, ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } }
+          }
+        }
+      });
+
+      const firstNonOracle = rows.find(r => !r.model.includes("reference-solution")) || rows[0];
+      const fg = firstNonOracle ? (firstNonOracle.gate_pass_rates || {}) : {};
+      new Chart(document.getElementById("gateChart"), {
+        type: "bar",
+        data: {
+          labels: ["Gate 1: State", "Gate 2: Runtime", "Gate 3: Security", "Gate 4: FinOps"],
+          datasets: [{
+            label: firstNonOracle ? firstNonOracle.model : "Gate Pass %",
+            data: [
+              (fg.gate1_state_preservation || 0) * 100,
+              (fg.gate2_runtime_behavior || 0) * 100,
+              (fg.gate3_security_least_privilege || 0) * 100,
+              (fg.gate4_finops_constraints || 0) * 100
+            ],
+            backgroundColor: ["#38bdf8", "#34d399", "#fbbf24", "#a78bfa"]
+          }]
+        },
+        options: {
+          plugins: { legend: { labels: { color: "#e2e8f0" } } },
+          scales: {
+            x: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } },
+            y: { min: 0, max: 105, ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } }
+          }
+        }
+      });
+    }
+    loadLeaderboard();
+  </script>
+</body>
+</html>
