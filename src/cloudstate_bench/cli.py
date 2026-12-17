@@ -34,6 +34,7 @@ from cloudstate_bench.sandbox import (
     find_iac_binary,
 )
 from cloudstate_bench.scorer import aggregate_results, save_results_json, score_task
+from cloudstate_bench.validator import validate_all_tasks
 
 app = typer.Typer(
     name="cloudstate-bench",
@@ -488,6 +489,68 @@ def run_eval_cmd(
         f"Completed {summary['tasks_total']} task(s): "
         f"pass_rate={summary['pass_rate'] * 100:.1f}% | saved to {out_json}"
     )
+
+
+@app.command("validate-tasks")
+def validate_tasks_cmd(
+    tasks_dir: Path = typer.Option(
+        Path("tasks_public"),
+        "--tasks-dir",
+        help="Directory containing benchmark tasks to validate.",
+    ),
+    backend: SandboxBackend = typer.Option(
+        SandboxBackend.MOTO,
+        "--backend",
+        help="AWS sandbox backend (`moto` or `localstack`).",
+    ),
+    task_id: str | None = typer.Option(
+        None,
+        "--task-id",
+        help="Optional single task ID filter.",
+    ),
+) -> None:
+    """Validate at $0 API cost that every task's workspace FAILS and solution PASSES."""
+    if not tasks_dir.exists():
+        console.print(f"[yellow]Tasks directory {tasks_dir} does not exist yet.[/yellow]")
+        raise typer.Exit(code=0)
+
+    reports = validate_all_tasks(tasks_dir=tasks_dir, backend=backend, task_id=task_id)
+    if not reports:
+        console.print(f"[yellow]No matching tasks found in {tasks_dir}.[/yellow]")
+        raise typer.Exit(code=0)
+
+    table = Table(title=f"Zero-Cost Task Validation ({tasks_dir})")
+    table.add_column("Task ID", style="cyan")
+    table.add_column("Baseline (expect FAIL)")
+    table.add_column("Solution (expect PASS)")
+    table.add_column("Status")
+    table.add_column("Notes")
+
+    failures = 0
+    for rep in reports:
+        base_str = (
+            "[green]FAIL[/green]"
+            if rep.baseline_result and not rep.baseline_result.passed
+            else "[red]PASS/ERR[/red]"
+        )
+        sol_str = (
+            "[green]PASS[/green]"
+            if rep.solution_result and rep.solution_result.passed
+            else "[red]FAIL/ERR[/red]"
+        )
+        status_str = "[green]VALID[/green]" if rep.valid else "[red]INVALID[/red]"
+        note = rep.error or (
+            f"baseline failed on {rep.baseline_result.primary_failure_gate.value}"
+            if rep.baseline_result and rep.baseline_result.primary_failure_gate
+            else "ok"
+        )
+        if not rep.valid:
+            failures += 1
+        table.add_row(rep.task_id, base_str, sol_str, status_str, note)
+
+    console.print(table)
+    if failures > 0:
+        raise typer.Exit(code=1)
 
 
 if __name__ == "__main__":
