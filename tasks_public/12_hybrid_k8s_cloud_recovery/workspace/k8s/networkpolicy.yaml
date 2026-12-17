@@ -1,0 +1,18 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api-server-netpol
+spec:
+  podSelector:
+    matchLabels:
+      app: legacy
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              role: external
+      ports:
+        - protocol: TCP
+          port: 9090
