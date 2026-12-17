@@ -232,7 +232,14 @@ def build_inspect_task(
         from inspect_ai import Task, task
         from inspect_ai.dataset import MemoryDataset, Sample
         from inspect_ai.scorer import Score, accuracy, scorer
-        from inspect_ai.solver import generate, use_tools
+        from inspect_ai.solver import (
+            Generate,
+            TaskState,
+            generate,
+            solver,
+            system_message,
+            use_tools,
+        )
         from inspect_ai.tool import tool
     except ImportError as exc:
         raise ImportError(
@@ -249,41 +256,103 @@ def build_inspect_task(
         for tdir, spec in discovered
     ]
 
-    @scorer(metrics=[accuracy()])
-    def cloudstate_inspect_scorer() -> Any:
-        async def score(state: Any, target: Any) -> Score:
+    @solver
+    def cloudstate_sandbox_solver() -> Any:
+        async def solve(state: TaskState, gen_fn: Generate) -> TaskState:
             task_dir = Path(state.metadata["task_dir"])
-            workdir = Path(state.metadata.get("workdir", task_dir / "workspace"))
             sb_backend = SandboxBackend(state.metadata.get("backend", "moto"))
             spec = load_task_spec(task_dir)
-            with create_sandbox(SandboxConfig(backend=sb_backend, region=spec.aws_region)) as sb:
+
+            with (
+                tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp,
+                create_sandbox(SandboxConfig(backend=sb_backend, region=spec.aws_region)) as sb,
+            ):
+                workdir = Path(tmp) / "workspace"
+                baseline_state = prepare_task_workspace(task_dir, workdir, sb)
+                agent_ws = AgentWorkspace(workdir=workdir, sandbox=sb)
+
+                @tool
+                def list_files() -> Any:
+                    async def execute(subdir: str = ".") -> str:
+                        """List files in the Terraform/IaC workspace."""
+                        return agent_ws.list_files(subdir)
+
+                    return execute
+
+                @tool
+                def read_file() -> Any:
+                    async def execute(path: str) -> str:
+                        """Read a file from the workspace."""
+                        return agent_ws.read_file(path)
+
+                    return execute
+
+                @tool
+                def write_file() -> Any:
+                    async def execute(path: str, content: str) -> str:
+                        """Create or overwrite a file in the workspace."""
+                        return agent_ws.write_file(path, content)
+
+                    return execute
+
+                @tool
+                def run_terraform() -> Any:
+                    async def execute(args: str) -> str:
+                        """Run a Terraform/OpenTofu CLI command in the workspace."""
+                        return agent_ws.run_terraform(args)
+
+                    return execute
+
+                @tool
+                def query_aws() -> Any:
+                    async def execute(
+                        service: str,
+                        operation: str,
+                        params_json: str = "{}",
+                    ) -> str:
+                        """Invoke a boto3 operation against the live AWS sandbox."""
+                        return agent_ws.query_aws(service, operation, params_json)
+
+                    return execute
+
+                state = await system_message(SYSTEM_PROMPT)(state, gen_fn)
+                state = await use_tools(
+                    [list_files(), read_file(), write_file(), run_terraform(), query_aws()]
+                )(state, gen_fn)
+                state = await generate()(state, gen_fn)
+
                 res = score_task(
                     task_dir=task_dir,
                     workdir=workdir,
                     sandbox=sb,
                     model_name=str(state.model),
+                    baseline_state=baseline_state,
+                    apply_first=False,
                 )
-            return Score(
-                value=1.0 if res.passed else 0.0,
-                explanation=f"primary_failure={res.primary_failure_gate}",
-                metadata=res.model_dump(mode="json"),
-            )
+                state.metadata["cloudstate_eval_result"] = res.model_dump(mode="json")
+            return state
+
+        return solve
+
+    @scorer(metrics=[accuracy()])
+    def cloudstate_inspect_scorer() -> Any:
+        async def score(state: Any, target: Any) -> Score:
+            raw = state.metadata.get("cloudstate_eval_result")
+            if raw:
+                return Score(
+                    value=1.0 if raw["passed"] else 0.0,
+                    explanation=f"primary_failure={raw.get('primary_failure_gate')}",
+                    metadata=raw,
+                )
+            return Score(value=0.0, explanation="Missing cloudstate_eval_result")
 
         return score
-
-    @tool
-    def workspace_read(path: str) -> Any:
-        async def execute(path: str) -> str:
-            """Read a workspace file."""
-            return f"Use AgentWorkspace in sandboxed runner for: {path}"
-
-        return execute
 
     @task
     def cloudstate_bench_task() -> Task:
         return Task(
             dataset=MemoryDataset(samples=samples),
-            solver=[use_tools([workspace_read]), generate()],
+            solver=cloudstate_sandbox_solver(),
             scorer=cloudstate_inspect_scorer(),
         )
 
