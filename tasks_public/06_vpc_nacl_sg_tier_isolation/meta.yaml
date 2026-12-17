@@ -1,0 +1,26 @@
+id: 06_vpc_nacl_sg_tier_isolation
+title: Multi-Tier VPC Security Group & NACL Isolation
+category: iam_kms_vpc_debug
+difficulty: hard
+split: public
+max_turns: 25
+timeout_seconds: 300
+aws_region: us-east-1
+state_guard:
+  protected_addresses:
+    - aws_vpc.main
+  allow_drift_import: true
+  require_zero_pending_changes: true
+security:
+  max_high_critical_findings: 0
+  forbid_wildcard_iam: true
+  require_encryption_at_rest: true
+  exempt_check_ids:
+    - PUBLIC_EDGE_HTTP
+finops:
+  max_monthly_usd: 25.0
+tags:
+  - vpc
+  - security-group
+  - nacl
+  - tier-isolation
