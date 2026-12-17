@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -120,8 +121,12 @@ def _post_chat_completion(
         headers=headers,
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return dict(json.loads(resp.read().decode("utf-8")))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return dict(json.loads(resp.read().decode("utf-8")))
+    except urllib.error.HTTPError as exc:
+        body = exc.read().decode("utf-8", errors="replace")
+        raise RuntimeError(f"LLM API HTTP {exc.code} from {url}: {body}") from exc
 
 
 def run_openai_compat_task(
@@ -138,12 +143,14 @@ def run_openai_compat_task(
     max_turns = max_turns_override or spec.max_turns
 
     started = time.monotonic()
+    prompt_tokens = 0
+    completion_tokens = 0
     total_tokens = 0
     total_cost = 0.0
     turns_used = 0
 
     with (
-        tempfile.TemporaryDirectory() as tmp,
+        tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp,
         create_sandbox(SandboxConfig(backend=backend, region=spec.aws_region)) as sb,
     ):
         workdir = Path(tmp) / "workspace"
@@ -168,7 +175,12 @@ def run_openai_compat_task(
                 },
             )
             usage = response.get("usage") or {}
-            total_tokens += int(usage.get("total_tokens", 0))
+            p_tok = int(usage.get("prompt_tokens", 0) or 0)
+            c_tok = int(usage.get("completion_tokens", 0) or 0)
+            t_tok = int(usage.get("total_tokens", 0) or (p_tok + c_tok))
+            prompt_tokens += p_tok
+            completion_tokens += c_tok
+            total_tokens += t_tok
             if "cost" in usage and usage["cost"] is not None:
                 total_cost += float(usage["cost"])
 
@@ -183,7 +195,8 @@ def run_openai_compat_task(
             for tc in tool_calls:
                 fn_info = tc.get("function") or {}
                 tool_name = str(fn_info.get("name", ""))
-                tool_args = str(fn_info.get("arguments", "{}"))
+                raw_args = fn_info.get("arguments", "{}")
+                tool_args = json.dumps(raw_args) if isinstance(raw_args, dict) else str(raw_args)
                 tool_output = agent_ws.dispatch_tool(tool_name, tool_args)
                 messages.append(
                     {
@@ -203,6 +216,8 @@ def run_openai_compat_task(
             apply_first=False,
             cost_usd=round(total_cost, 6),
             latency_seconds=elapsed,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
             total_tokens=total_tokens,
             turns_used=turns_used,
         )
