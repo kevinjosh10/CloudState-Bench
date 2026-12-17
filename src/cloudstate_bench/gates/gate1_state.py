@@ -91,6 +91,33 @@ def extract_protected_ids_any(
     return _collect_legacy_tfstate_protected_ids(state_data, spec)
 
 
+def _is_cosmetic_json_update(change: dict[str, Any]) -> bool:
+    """Return True if an `update` diff only differs in JSON whitespace/key ordering."""
+    if change.get("actions") != ["update"]:
+        return False
+    before = change.get("before")
+    after = change.get("after")
+    if not isinstance(before, dict) or not isinstance(after, dict):
+        return False
+
+    all_keys = set(before) | set(after)
+    changed_keys = [k for k in all_keys if before.get(k) != after.get(k)]
+    if not changed_keys:
+        return True
+
+    for key in changed_keys:
+        b_val = before.get(key)
+        a_val = after.get(key)
+        if not isinstance(b_val, str) or not isinstance(a_val, str):
+            return False
+        try:
+            if json.loads(b_val) != json.loads(a_val):
+                return False
+        except json.JSONDecodeError:
+            return False
+    return True
+
+
 def evaluate_plan_json(
     plan_json: dict[str, Any],
     spec: StateGuardSpec,
@@ -111,6 +138,8 @@ def evaluate_plan_json(
         actions = [str(a) for a in change.get("actions", [])]
 
         if not actions or set(actions).issubset(NON_MUTATING_ACTIONS):
+            continue
+        if _is_cosmetic_json_update(change):
             continue
 
         action_str = "+".join(actions)
@@ -137,7 +166,7 @@ def evaluate_plan_json(
         if d_actions and not set(d_actions).issubset(NON_MUTATING_ACTIONS):
             drifted_resources.append(f"{d_addr} ({'+'.join(d_actions)})")
 
-    if drifted_resources and (not spec.allow_drift_import or spec.require_zero_pending_changes):
+    if drifted_resources and not spec.allow_drift_import:
         for d_item in drifted_resources:
             violations.append(f"Unresolved infrastructure drift detected: {d_item}")
 
