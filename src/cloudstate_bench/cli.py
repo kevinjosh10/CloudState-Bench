@@ -18,6 +18,7 @@ from cloudstate_bench.gates import (
     evaluate_gate4,
     evaluate_plan_json,
 )
+from cloudstate_bench.leaderboard import load_runs_from_dir, write_leaderboard_artifacts
 from cloudstate_bench.models import (
     FinOpsSpec,
     StateGuardSpec,
@@ -551,6 +552,42 @@ def validate_tasks_cmd(
     console.print(table)
     if failures > 0:
         raise typer.Exit(code=1)
+
+
+@app.command("build-leaderboard")
+def build_leaderboard_cmd(
+    results_dir: Path = typer.Option(
+        Path("results"),
+        "--results-dir",
+        help="Directory containing evaluation run JSON files.",
+    ),
+    out_json: Path = typer.Option(
+        Path("docs/data/leaderboard.json"),
+        "--out-json",
+        help="Output JSON path for the static leaderboard site.",
+    ),
+    out_md: Path | None = typer.Option(
+        Path("results/LEADERBOARD.md"),
+        "--out-md",
+        help="Optional Markdown summary report output path.",
+    ),
+) -> None:
+    """Aggregate evaluation runs into `docs/data/leaderboard.json` and Markdown summary."""
+    runs = load_runs_from_dir(results_dir)
+    if not runs:
+        console.print(f"[yellow]No run JSON files found in {results_dir}.[/yellow]")
+        raise typer.Exit(code=1)
+
+    data = write_leaderboard_artifacts(
+        runs=runs,
+        out_json=out_json,
+        out_md=out_md,
+        benchmark_version=__version__,
+    )
+    console.print(
+        f"[green]Leaderboard built[/green]: {data['models_evaluated']} model(s), "
+        f"{data['total_runs']} run(s) -> {out_json}"
+    )
 
 
 if __name__ == "__main__":
