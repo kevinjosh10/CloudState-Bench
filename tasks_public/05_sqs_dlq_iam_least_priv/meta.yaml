@@ -1,0 +1,24 @@
+id: 05_sqs_dlq_iam_least_priv
+title: SQS Redrive Policy, SSE & Worker IAM Least-Privilege
+category: iam_kms_vpc_debug
+difficulty: hard
+split: public
+max_turns: 25
+timeout_seconds: 300
+aws_region: us-east-1
+state_guard:
+  protected_resource_types:
+    - aws_sqs_queue
+  allow_drift_import: true
+  require_zero_pending_changes: true
+security:
+  max_high_critical_findings: 0
+  forbid_wildcard_iam: true
+  require_encryption_at_rest: true
+finops:
+  max_monthly_usd: 25.0
+tags:
+  - sqs
+  - dlq
+  - iam
+  - encryption
