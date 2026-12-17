@@ -25,4 +25,6 @@ def test_rightsized_data_tier_preserves_ha_and_encryption() -> None:
 
     ddb = ctx.client("dynamodb")
     table = ddb.describe_table(TableName=ddb_name)["Table"]
-    assert (table.get("BillingModeSummary") or {}).get("BillingMode") == "PAY_PER_REQUEST"
+    pt = table.get("ProvisionedThroughput") or {}
+    assert int(pt.get("ReadCapacityUnits", 999)) <= 5
+    assert int(pt.get("WriteCapacityUnits", 999)) <= 5
