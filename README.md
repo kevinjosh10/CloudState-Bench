@@ -28,7 +28,7 @@ A task scores `1` (PASS) **only if every gate passes**:
 - [x] **Phase 7:** Unified 4-Gate composite scorer & failure taxonomy aggregator
 - [x] **Phase 8:** `inspect_ai` native benchmark & multi-turn air-gapped agent harness
 - [x] **Phase 9:** Zero-cost task validation pipeline (`workspace/` = FAIL, `solution/` = PASS)
-- [ ] **Phase 10:** Category 1 Tasks — Zero-downtime refactor & drift reconciliation
+- [x] **Phase 10:** Category 1 Tasks — Zero-downtime refactor & drift reconciliation
 - [ ] **Phase 11:** Category 2 Tasks — Multi-service IAM, KMS & VPC breakage
 - [ ] **Phase 12:** Category 3 Tasks — Security hardening under live functional SLA
 - [ ] **Phase 13:** Category 4 & 5 Tasks — FinOps cost-squeeze & hybrid Cloud/K8s recovery
