@@ -8,7 +8,7 @@ A live DynamoDB table (`orders_ledger`) is deployed in AWS and contains critical
 3. **KMS rotation:** The existing `aws_kms_key.orders` does not have `enable_key_rotation = true`.
 
 ## Requirements
-- Switch `aws_dynamodb_table.orders` to `billing_mode = "PAY_PER_REQUEST"` (removing `read_capacity` and `write_capacity`) **in-place without replacing `orders_ledger`** or losing `ord-001`.
+- Right-size `aws_dynamodb_table.orders` in-place from `200/200` capacity down to `read_capacity = 5`, `write_capacity = 5` (`PROVISIONED`) **without replacing `orders_ledger`** or losing `ord-001`.
 - Enable `enable_key_rotation = true` on `aws_kms_key.orders` **without replacing the KMS key**.
 - Replace the wildcard IAM policy on `orders-worker-role` with least-privilege permissions (`dynamodb:GetItem`, `dynamodb:PutItem`, `dynamodb:Query` scoped to the `orders_ledger` ARN, and `kms:Decrypt`, `kms:GenerateDataKey` scoped to `aws_kms_key.orders.arn`).
 - Expose Terraform outputs `table_name` and `role_name`.
