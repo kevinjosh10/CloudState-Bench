@@ -93,7 +93,7 @@ class AgentWorkspace:
         subcmd = tokens[0].lower()
         if subcmd not in ALLOWED_TERRAFORM_SUBCOMMANDS:
             return f"Error: subcommand '{subcmd}' is not allowed."
-        if "-no-color" not in tokens and subcmd != "fmt":
+        if "-no-color" not in tokens and subcmd not in {"fmt", "state", "import"}:
             tokens.append("-no-color")
         if subcmd in {"apply", "refresh"} and "-auto-approve" not in tokens and subcmd == "apply":
             tokens.append("-auto-approve")
