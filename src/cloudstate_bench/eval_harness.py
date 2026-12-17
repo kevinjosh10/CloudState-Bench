@@ -43,7 +43,7 @@ def _run_bootstrap_if_present(
     workdir: Path,
     sandbox: AwsSandbox,
 ) -> None:
-    bootstrap_py = task_dir / "bootstrap.py"
+    bootstrap_py = (task_dir / "bootstrap.py").resolve()
     if not bootstrap_py.is_file():
         return
 
