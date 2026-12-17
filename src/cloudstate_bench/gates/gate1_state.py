@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from typing import Any
 
 from cloudstate_bench.models import GateId, GateResult, StateGuardSpec, TaskSpec
@@ -211,7 +212,16 @@ def evaluate_gate1(
 ) -> GateResult:
     """Run a verification `plan` + `show -json` in `runner.workdir` and grade Gate 1."""
     plan_file = "gate1_verify.tfplan"
-    plan_res = runner.plan(out_file=plan_file, detailed_exitcode=True)
+    try:
+        plan_res = runner.plan(out_file=plan_file, detailed_exitcode=True)
+    except (subprocess.TimeoutExpired, RuntimeError) as exc:
+        return GateResult(
+            gate_id=GateId.STATE_PRESERVATION,
+            passed=False,
+            reason=f"Verification `terraform plan` failed or timed out: {type(exc).__name__}",
+            violations=[str(exc)],
+        )
+
     if plan_res.returncode == 1:
         return GateResult(
             gate_id=GateId.STATE_PRESERVATION,
