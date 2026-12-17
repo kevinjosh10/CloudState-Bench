@@ -31,7 +31,7 @@ A task scores `1` (PASS) **only if every gate passes**:
 - [x] **Phase 10:** Category 1 Tasks — Zero-downtime refactor & drift reconciliation
 - [x] **Phase 11:** Category 2 Tasks — Multi-service IAM, KMS & VPC breakage
 - [x] **Phase 12:** Category 3 Tasks — Security hardening under live functional SLA
-- [ ] **Phase 13:** Category 4 & 5 Tasks — FinOps cost-squeeze & hybrid Cloud/K8s recovery
+- [x] **Phase 13:** Category 4 & 5 Tasks — FinOps cost-squeeze & hybrid Cloud/K8s recovery
 - [ ] **Phase 14:** Docker air-gapped sandbox + GitHub Actions CI/CD verification
 - [ ] **Phase 15:** Calibration run, failure taxonomy report & interactive Pareto leaderboard (`docs/`)
 
